@@ -70,12 +70,14 @@ export function autoAssign(s: GameState) {
     kinds.sort((a, b) => BUILDINGS[b].scrap - BUILDINGS[a].scrap);
     return kinds.some((k) => put(k));
   };
-  put('workshop');
+  // Parts are only worth the scrap while there is a use for them.
+  const wantParts = s.res.parts < Math.max(30, s.night * 10);
+  if (wantParts && rates(s, false, false).scrap > 2) put('workshop');
   for (let i = 0; i < goal; i++) if (!guard()) break;
   put('radio');
   if (s.survivors.some((p) => p.injured > 0)) put('clinic');
   while (put('scrapyard'));
-  while (rates(s, false, false).scrap > 3 && put('workshop'));
+  while (wantParts && rates(s, false, false).scrap > 5 && put('workshop'));
   while (guard());
   while (put('clinic') || put('radio') || put('workshop') || put('farm'));
 }

@@ -47,6 +47,7 @@ export function startDay(s: GameState) {
   s.phase = 'day';
   s.clock = DAY.length;
   s.horde = composeHorde(s.seed, s.night);
+  s.horde.hpMult *= Math.max(LOSS.mercyFloor, 1 - LOSS.mercy * s.losses);
   s.strikes = strikesPerNight(s);
   s.zombies = [];
   s.spawns = [];
@@ -103,10 +104,12 @@ const restoreHq = (s: GameState) => {
   hq.hp = maxHp(s, hq);
 };
 
+export const nightReward = (night: number) => Math.round(REWARD.scrapBase * Math.pow(REWARD.scrapGrowth, night));
+
 export function winNight(s: GameState) {
   const rep = baseReport(s, true);
   const cap = caps(s);
-  rep.scrap = Math.round(REWARD.scrapBase * Math.pow(REWARD.scrapGrowth, s.night));
+  rep.scrap = nightReward(s.night);
   gain(s, 'scrap', rep.scrap, cap.scrap);
   if (s.night >= REWARD.partsFrom) {
     const p = Math.round(REWARD.partsBase + REWARD.partsPerNight * s.night);
@@ -129,6 +132,15 @@ export function winNight(s: GameState) {
   emit(s, { t: 'nightEnd', won: true });
 }
 
+/** After a loss one of each vital workplace is put back up for free. */
+function reopen(s: GameState, kind: BuildingKind) {
+  const all = s.buildings.filter((b) => b.kind === kind);
+  if (!all.length || all.some((b) => !b.rubble)) return;
+  const b = all.sort((a, c) => c.level - a.level)[0];
+  b.rubble = false;
+  b.hp = maxHp(s, b);
+}
+
 export function loseNight(s: GameState) {
   s.losses++;
   const rep = baseReport(s, false);
@@ -136,9 +148,16 @@ export function loseNight(s: GameState) {
   rep.food = -Math.round(s.res.food * LOSS.resourceShare);
   rep.parts = -Math.round(s.res.parts * LOSS.resourceShare);
   for (const r of ['scrap', 'food', 'parts'] as const) s.res[r] *= 1 - LOSS.resourceShare;
+  // What was brought down can still be picked over, so a loss moves you forward too.
+  const size = Object.values(s.horde.counts).reduce((a, b) => a + b, 0);
+  const salvage = Math.round(nightReward(s.night) * REWARD.lossShare * Math.min(1, s.tally.kills / size));
+  gain(s, 'scrap', salvage, caps(s).scrap);
+  rep.scrap += salvage;
   if (s.losses >= LOSS.tipAfter) rep.tip = lossTip(s);
   heal(s);
   restoreHq(s);
+  reopen(s, 'scrapyard');
+  reopen(s, 'farm');
   s.report = rep;
   startDay(s);
   emit(s, { t: 'nightEnd', won: false });

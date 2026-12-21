@@ -2,7 +2,7 @@ import { writeFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { PRESTIGE } from '../src/config';
 import { payout } from '../src/sim/prestige';
-import { playTwoRuns } from './bot';
+import { playSeeds } from './parallel';
 
 const median = (a: number[]) => {
   const b = [...a].sort((x, y) => x - y);
@@ -10,8 +10,9 @@ const median = (a: number[]) => {
 };
 const min = (s: number | undefined) => (s === undefined ? '-' : (s / 60).toFixed(1));
 
-it('the bot meets the pacing targets over 10 seeds', () => {
-  const runs = Array.from({ length: 10 }, (_, i) => playTwoRuns(1000 + i * 77));
+it('the bot meets the pacing targets over 10 seeds', async () => {
+  const runs = await playSeeds(Array.from({ length: 10 }, (_, i) => 1000 + i * 77), 110);
+  if (process.env.EXPLORE) writeFileSync(process.env.EXPLORE, runs.map((r) => [`seed ${r.seed}`, ...r.first.trail, '-- run 2', ...(r.second?.trail ?? [])].join('\n')).join('\n\n'));
   const rows = runs.map(({ seed, first, second }) => {
     const a = first.cleared[15];
     const b = second?.cleared[15];

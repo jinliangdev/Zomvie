@@ -256,6 +256,8 @@ export function caps(s: GameState): Record<Res, number> {
   for (const b of s.buildings) {
     if (b.kind === 'hq') base += STORAGE.hq * levelMult(b.level);
     if (b.kind === 'storehouse' && !b.rubble) base += STORAGE.storehouse * levelMult(b.level);
+    // Rubble must always be affordable to rebuild, however much was sunk into it.
+    if (b.rubble) firstScrap = Math.max(firstScrap, b.spentScrap * COSTS.rubbleShare);
     if (b.level < COSTS.maxLevel && b.kind !== 'wall') {
       const c = upgradeCost(b);
       nextScrap = Math.min(nextScrap, c.scrap);

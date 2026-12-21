@@ -144,6 +144,7 @@ function separate(s: GameState) {
 function moveZombies(s: GameState, dt: number) {
   const at = lookup(s).at;
   const main = mainField(s);
+  const rage = s.horde.dmgMult * (1 + HORDE.restlessGrowth * Math.max(0, s.clock - HORDE.restlessAfter));
   // Spitters shoot over walls at anything worth hitting.
   const prey = s.buildings.filter((b) => b.kind !== 'wall' && !b.rubble && !BUILDINGS[b.kind].walkable);
   for (const z of s.zombies) {
@@ -176,9 +177,12 @@ function moveZombies(s: GameState, dt: number) {
         }
       }
     } else if (z.aggro && z.kind !== 'boss') {
-      for (const [ax, ay] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      let near = HORDE.grabReach;
+      for (let ay = -1; ay <= 1; ay++) for (let ax = -1; ax <= 1; ax++) {
         const b = buildingAt(s, tx + ax, ty + ay);
-        if (b && isSolid(b) && b.kind !== 'wall') { victim = b; break; }
+        if (!b || b.kind === 'wall' || !isSolid(b)) continue;
+        const e = edgeDist(z, b);
+        if (e < near) { near = e; victim = b; }
       }
     }
 
@@ -207,7 +211,7 @@ function moveZombies(s: GameState, dt: number) {
     }
     if (victim) {
       if (z.kind === 'bloater') { hurtZombie(s, z, z.hp); continue; }
-      hurtBuilding(s, victim, d.dps * s.horde.dmgMult * dt, z.kind);
+      hurtBuilding(s, victim, d.dps * rage * dt, z.kind);
       if (victim.rubble && victim.kind === 'wall' && z.wallsLeft > 0) z.wallsLeft--;
     }
   }
@@ -251,7 +255,7 @@ export function shotDamage(s: GameState, b: Building): number {
   return w.damage * k;
 }
 
-function pickTarget(s: GameState, b: Building, w: WeaponDef, dist: Float32Array): Zombie | null {
+function pickTarget(s: GameState, b: Building, w: WeaponDef, dist: Float64Array): Zombie | null {
   const m = centre(b);
   const r2 = w.range * w.range;
   let best: Zombie | null = null;

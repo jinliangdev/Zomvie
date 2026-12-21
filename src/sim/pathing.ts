@@ -3,7 +3,7 @@ import type { GameState } from '../state';
 import { N, cellOf, cellX, cellY, isSolid, lookup, revOf } from './grid';
 
 /** `next[c]` is the neighbouring cell to walk to; -1 at a goal. */
-export interface Field { dist: Float32Array; next: Int16Array }
+export interface Field { dist: Float64Array; next: Int16Array }
 
 const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
 
@@ -15,7 +15,7 @@ export function solidCost(hp: number, dmgMult: number): number {
 /** Dijkstra outwards from the goal cells over the whole grid. */
 export function computeField(enter: Float32Array, goals: number[]): Field {
   const size = N * N;
-  const dist = new Float32Array(size).fill(Infinity);
+  const dist = new Float64Array(size).fill(Infinity);
   const next = new Int16Array(size).fill(-1);
   // Binary heap of [priority, cell], stale entries skipped on pop.
   const hp: number[] = [];

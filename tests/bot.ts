@@ -15,16 +15,21 @@ import { beginRun, startNight } from '../src/sim/waves';
 // walled ring with one gap, and put scrap where it pays back fastest. It only
 // uses the actions a person has, and checks in once a second.
 
+/** Confidence at which it presses "Start night" instead of waiting. */
+const SKIP_AT = 3;
+
 const GAP = { x: 11, y: 16 };
 const RING: [number, number][] = [];
 for (let i = 7; i <= 16; i++) RING.push([i, 16], [i, 7], [7, i], [16, i]);
 const WALLS = [...new Map(RING.map((p) => [p.join(), p])).values()]
   .filter(([x, y]) => x !== GAP.x || y !== GAP.y)
   .sort((a, b) => Math.hypot(a[0] - GAP.x, a[1] - GAP.y) - Math.hypot(b[0] - GAP.x, b[1] - GAP.y));
-const GUNS: [number, number][] = [[9, 14], [13, 14], [10, 15], [13, 15], [9, 15], [14, 14], [14, 15], [8, 14], [15, 14], [8, 13], [15, 13]];
+const GUNS: [number, number][] = [[9, 14], [13, 14], [10, 15], [13, 15], [9, 15], [14, 14], [11, 9], [9, 11], [14, 12], [12, 9], [14, 15], [8, 14], [15, 14], [8, 13], [15, 13]];
 const SPIKES: [number, number][] = [[11, 15], [11, 14], [11, 17], [12, 14]];
 const HOMES: [number, number][] = [];
-for (const y of [8, 9, 10, 11]) for (const x of [8, 9, 10, 13, 14, 15, 11, 12]) if (y < 11 || x < 10 || x > 13) HOMES.push([x, y]);
+for (const y of [8, 9, 10, 11]) for (const x of [8, 9, 10, 13, 14, 15, 11, 12]) {
+  if ((y < 11 || x < 10 || x > 13) && !GUNS.some((g) => g[0] === x && g[1] === y)) HOMES.push([x, y]);
+}
 
 const weight: Partial<Record<BuildingKind, number>> = { flame: 1.6, tesla: 2.5, sniper: 0.9 };
 const dps = (s: GameState, b: Building) =>
@@ -64,7 +69,7 @@ function shop(s: GameState) {
   };
   const safe = safety(s);
   // Defence is worth more the further behind it is.
-  const fear = safe < 0.7 ? 6 : safe < 1.1 ? 2.5 : safe < 1.6 ? 1 : 0.3;
+  const fear = safe < 0.7 ? 8 : safe < 1.2 ? 4 : safe < 1.8 ? 1.5 : 0.3;
 
   if (!owned(s, 'scrapyard')) build('scrapyard', 1000);
   if (!owned(s, 'farm')) build('farm', 900);
@@ -78,27 +83,28 @@ function shop(s: GameState) {
   for (const b of s.buildings) {
     if (b.kind === 'scrapyard') {
       const crew = 2 - freeSlots(s, b);
-      up(b, (crew * 0.55 * levelMult(b.level) * 0.35) / upgradeCost(b).scrap);
+      up(b, (2 * crew * 0.55 * levelMult(b.level) * 0.35) / upgradeCost(b).scrap);
     }
     if (isTurret(b.kind)) {
       const c = upgradeCost(b);
-      up(b, (fear * 0.25 * dps(s, b) * 0.35) / (c.scrap + c.parts * 6));
+      up(b, (fear * 0.25 * dps(s, b) * 0.35) / (c.scrap + c.parts * 2));
     }
-    if (b.kind === 'wall' && s.night >= 6 && b.level < 1 + s.night / 4) up(b, 0.012 * fear);
+    if (b.kind === 'wall' && s.night >= 7 && b.level < s.night / 5) up(b, 0.004 * fear);
   }
   const turret = (kind: BuildingKind) => {
     const w = BUILDINGS[kind].turret!;
     const c = buildCost(s, kind);
-    build(kind, (fear * 0.25 * (w.damage / w.every) * (weight[kind] ?? 1)) / (c.scrap + c.parts * 6), GUNS);
+    build(kind, (fear * 0.25 * (w.damage / w.every) * (weight[kind] ?? 1)) / (c.scrap + c.parts * 2), GUNS);
   };
   turret('gun'); turret('flame'); turret('sniper'); turret('tesla');
-  if (s.night >= 2) build('wall', 0.02 * fear, WALLS);
+  if (s.night >= 3) build('wall', 0.012 * fear, WALLS);
   build('spikes', 0.008 * fear, SPIKES);
-  if (!owned(s, 'workshop')) build('workshop', 0.05);
+  if (!owned(s, 'workshop') && r.scrap > 3) build('workshop', 0.05);
   if (!owned(s, 'clinic') && s.night >= 8) build('clinic', 0.004);
   if (!owned(s, 'radio')) build('radio', 0.006);
   const dearest = Math.min(...options.map((o) => o.scrap));
-  if (caps(s).scrap < dearest * 1.5 || s.res.scrap > caps(s).scrap * 0.9) build('storehouse', 0.05);
+  if (isUnlocked(s, 'sniper') && !owned(s, 'sniper')) build('sniper', 0.05, GUNS);
+  if (caps(s).scrap < dearest * 1.5 || (caps(s).scrap < r.scrap * 80 && owned(s, 'storehouse') < 4) || s.res.scrap > caps(s).scrap * 0.9) build('storehouse', 0.05);
 
   options.sort((a, b) => b.value - a.value);
   for (const o of options) {
@@ -129,10 +135,11 @@ export interface RunLog {
   losses: number;
   longestWait: number; // longest stretch in the first 20 minutes with nothing affordable
   end: number;
+  trail: string[]; // one line per dawn, for tuning
 }
 
 export function playRun(s: GameState, until: number, maxSeconds = 3 * 3600): RunLog {
-  const log: RunLog = { cleared: {}, firstLoss: null, losses: 0, longestWait: 0, end: 0 };
+  const log: RunLog = { cleared: {}, firstLoss: null, losses: 0, longestWait: 0, end: 0, trail: [] };
   let lastAfford = 0;
   let step = 0;
   let people = -1;
@@ -142,11 +149,10 @@ export function playRun(s: GameState, until: number, maxSeconds = 3 * 3600): Run
       const key = s.survivors.length * 1000 + s.buildings.length * 10 + hurt;
       if (s.phase === 'day') {
         if (key !== people || (step % 600 === 1)) { autoAssign(s); people = key; }
-        const cost = fixAllCost(s);
-        if (cost > 0) { if (s.res.scrap > cost * 0.3) fixAll(s); }
-        else for (let i = 0; i < 6 && shop(s); i++);
-        const ready = s.clock < 90 - 20 && safety(s) > 1.7 && s.buildings.length > 4;
-        if (ready) startNight(s);
+        fixAll(s);
+        if (fixAllCost(s) === 0) for (let i = 0; i < 6 && shop(s); i++);
+        const ready = s.clock < 90 - 15 && s.losses === 0 && s.night > 1 && safety(s) > SKIP_AT;
+        if (ready) { log.trail.push('early ' + describe(s)); startNight(s); }
       } else {
         strikeBest(s);
         const hq = s.buildings[0];
@@ -155,9 +161,12 @@ export function playRun(s: GameState, until: number, maxSeconds = 3 * 3600): Run
       if (somethingAffordable(s)) lastAfford = s.time;
       if (s.time < 1200) log.longestWait = Math.max(log.longestWait, s.time - lastAfford);
     }
+    const phase = s.phase;
+    const before = phase === 'day' && s.clock <= 0.06 ? describe(s) : '';
     const night = s.night;
     const losses = s.losses;
     tick(s, TICK);
+    if (before && s.phase === 'night') log.trail.push(before);
     if (s.night > night) {
       log.cleared[night] = s.time;
       if (night >= until) break;
@@ -168,15 +177,23 @@ export function playRun(s: GameState, until: number, maxSeconds = 3 * 3600): Run
   return log;
 }
 
+function describe(s: GameState) {
+  const kinds: Record<string, number[]> = {};
+  for (const b of s.buildings) if (!b.rubble) (kinds[b.kind] ??= []).push(b.level);
+  const r = rates(s, false, false);
+  return `n${s.night} ${Math.round(s.time)}s loss${s.losses} safe${safety(s).toFixed(2)} scrap${Math.round(s.res.scrap)}/${caps(s).scrap} +${r.scrap.toFixed(1)} food+${r.food.toFixed(2)} parts${Math.round(s.res.parts)} ppl${s.survivors.length}/${housing(s)} `
+    + Object.entries(kinds).map(([k, l]) => `${k}:${k === 'wall' ? `${l.length}xL${Math.max(...l)}` : l.join('')}`).join(' ');
+}
+
 function somethingAffordable(s: GameState) {
   const kinds = Object.keys(BUILDINGS) as BuildingKind[];
   return kinds.some((k) => k !== 'wall' && isUnlocked(s, k) && canAfford(s, buildCost(s, k)))
     || s.buildings.some((b) => b.level < COSTS.maxLevel && canAfford(s, upgradeCost(b)));
 }
 
-export function playTwoRuns(seed: number) {
+export function playTwoRuns(seed: number, minutes = 120) {
   let s = beginRun(seed);
-  const first = playRun(s, 15);
+  const first = playRun(s, 15, minutes * 60);
   let second: RunLog | null = null;
   if (canEvacuate(s)) {
     saveBlueprint(s);
@@ -185,7 +202,7 @@ export function playTwoRuns(seed: number) {
     // Perks are chosen before the new run starts, as on the evacuation screen.
     for (const id of PERK_PLAN) buyPerk(s, id);
     s = beginRun(s.seed, s.meta, s.settings, s.survivors.slice(0, 1));
-    second = playRun(s, 15);
+    second = playRun(s, 15, minutes * 60);
   }
   return { seed, first, second, staffedRadio: isStaffed(s, 'radio') };
 }

@@ -41,7 +41,10 @@ export function rates(s: GameState, night = s.phase === 'night', starved = s.res
   for (const p of s.survivors) {
     eaten += eats(p);
     const b = jobOf(s, p);
-    if (!b) continue;
+    if (!b) {
+      if (p.injured <= 0) scrap += SURVIVORS.scavenge * mult * (night && p.trait !== 'nightOwl' ? DAY.nightProduction : 1);
+      continue;
+    }
     const out = BUILDINGS[b.kind].output;
     if (!out) continue;
     const time = night && p.trait !== 'nightOwl' ? DAY.nightProduction : 1;

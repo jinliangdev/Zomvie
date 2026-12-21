@@ -41,7 +41,7 @@ export const COSTS = {
   statPerLevel: 1.35, // compounding: output, HP and damage are x1.35 per level
   maxLevel: 10,
   sellRefund: 0.75,
-  repairShare: 0.25, // repairing from 0 to full HP costs this share of what was spent
+  repairShare: 0.15, // repairing from 0 to full HP costs this share of what was spent
   rubbleShare: 0.3,
   partsFromLevel: 3,
   turretPartsBase: 4,
@@ -75,15 +75,15 @@ export interface BuildingDef {
 
 export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
   hq: { name: 'HQ', scrap: 150, parts: 0, unlock: 0, hp: 600, size: 2, slots: 0,
-    turret: { damage: 3, every: 0.6, range: 3.6 },
+    turret: { damage: 3, every: 0.6, range: 4.5 },
     text: 'Houses 4 and stores supplies. If it falls, the night is lost.' },
-  scrapyard: { name: 'Scrapyard', scrap: 40, parts: 0, unlock: 1, hp: 150, size: 1, slots: 2, skill: 'labour', output: 0.5,
+  scrapyard: { name: 'Scrapyard', scrap: 40, parts: 0, unlock: 1, hp: 150, size: 1, slots: 2, skill: 'labour', output: 0.6,
     text: 'Two workers sort scrap, the stuff everything is built from.' },
   farm: { name: 'Farm', scrap: 40, parts: 0, unlock: 1, hp: 120, size: 1, slots: 2, skill: 'labour', output: 0.4,
     text: 'Two workers grow food. With none left, all work slows to half.' },
   bunkhouse: { name: 'Bunkhouse', scrap: 60, parts: 0, unlock: 1, hp: 180, size: 1, slots: 0,
     text: 'Three more beds. Newcomers only stay if there is a bed.' },
-  wall: { name: 'Wall', scrap: 8, parts: 0, unlock: 1, hp: 200, size: 1, slots: 0, flat: true,
+  wall: { name: 'Wall', scrap: 8, parts: 0, unlock: 1, hp: 300, size: 1, slots: 0, flat: true,
     text: 'Steers the horde. Leave a gap and they walk the long way round.' },
   gun: { name: 'Gun turret', scrap: 75, parts: 0, unlock: 1, hp: 160, size: 1, slots: 1, skill: 'combat',
     turret: { damage: 4, every: 0.5, range: 4 },
@@ -114,7 +114,7 @@ export const BUILD_ORDER: BuildingKind[] = [
   'workshop', 'clinic', 'flame', 'radio', 'sniper', 'tesla',
 ];
 
-export const SPIKE_DPS = 6;
+export const SPIKE_DPS = 10;
 export const WORKSHOP_SCRAP = 1; // scrap/s used per worker at base output
 
 export const STORAGE = {
@@ -138,6 +138,7 @@ export const SURVIVORS = {
   guaranteedNights: [1, 2, 4],
   injuryDays: 2,
   starveFactor: 0.5,
+  scavenge: 0.15, // scrap/s from each healthy person without a job, so nobody is ever stuck at zero
 };
 
 export const TRAITS: Record<TraitId, { name: string; text: string; weight: number }> = {
@@ -160,11 +161,11 @@ export interface ZombieDef {
   weight: number; range?: number; text: string;
 }
 export const ZOMBIES: Record<ZombieKind, ZombieDef> = {
-  walker: { name: 'Walker', hp: 20, speed: 1.0, dps: 5, from: 1, radius: 0.26, weight: 10, text: 'Slow and steady.' },
-  runner: { name: 'Runner', hp: 12, speed: 2.2, dps: 4, from: 4, radius: 0.22, weight: 4, text: 'Fast but fragile.' },
-  brute: { name: 'Brute', hp: 120, speed: 0.6, dps: 20, from: 7, radius: 0.4, weight: 1.3, text: 'Goes for walls first.' },
-  spitter: { name: 'Spitter', hp: 30, speed: 0.9, dps: 8, from: 11, radius: 0.27, weight: 2.2, range: 3, text: 'Attacks from three tiles away.' },
-  bloater: { name: 'Bloater', hp: 60, speed: 0.7, dps: 0, from: 15, radius: 0.38, weight: 1.2, text: 'Bursts and wrecks what is nearby.' },
+  walker: { name: 'Walker', hp: 20, speed: 0.8, dps: 5, from: 1, radius: 0.26, weight: 10, text: 'Slow and steady.' },
+  runner: { name: 'Runner', hp: 12, speed: 1.8, dps: 4, from: 4, radius: 0.22, weight: 4, text: 'Fast but fragile.' },
+  brute: { name: 'Brute', hp: 120, speed: 0.55, dps: 20, from: 7, radius: 0.4, weight: 1.3, text: 'Goes for walls first.' },
+  spitter: { name: 'Spitter', hp: 30, speed: 0.75, dps: 8, from: 11, radius: 0.27, weight: 2.2, range: 3, text: 'Attacks from three tiles away.' },
+  bloater: { name: 'Bloater', hp: 60, speed: 0.6, dps: 0, from: 15, radius: 0.38, weight: 1.2, text: 'Bursts and wrecks what is nearby.' },
   boss: { name: 'Boss', hp: 800, speed: 0.5, dps: 40, from: 10, radius: 0.62, weight: 0, text: 'Comes every tenth night.' },
 };
 
@@ -187,36 +188,47 @@ export const HORDE = {
   base: 5,
   perNight: 2,
   cap: 150,
-  growth: 1.12,
+  growth: 1.16,
   sidesTwo: 8,
   sidesFour: 20,
-  spawnBase: 10,
-  spawnPerNight: 0.9,
-  spawnMax: 45,
+  spawnBase: 14,
+  spawnPerNight: 0.8,
+  spawnMax: 40,
   /** Share of zombies that stop to attack a building they brush past. */
-  aggro: 0.35,
-  bruteWalls: 2, // walls a brute breaks before turning to the HQ
+  aggro: 0.75,
+  grabReach: 0.8, // tiles; a wall in between keeps a building out of reach
+  bruteWalls: 1, // walls a brute breaks before turning to the HQ
+  /** After this long the horde grows restless, so repairs cannot stall a night forever. */
+  restlessAfter: 150,
+  restlessGrowth: 0.03, // extra damage per second past that point
   separation: 0.42,
   knockback: 0.06,
 };
 
 export const PATH = {
-  solidBase: 6, // extra tiles a zombie will walk to avoid any building
-  hpPerTile: 14, // each this much HP (at current zombie strength) is worth one more tile
-  solidMax: 45,
+  solidBase: 18, // extra tiles a zombie will walk to avoid any building
+  hpPerTile: 8, // each this much HP (at current zombie strength) is worth one more tile
+  solidMax: 60,
   refresh: 1.5, // seconds between recomputes while buildings are being damaged
 };
 
 export const STRIKE = { damage: 150, radius: 1.8, delay: 0.7 };
 
 export const REWARD = {
-  scrapBase: 30, scrapGrowth: 1.13,
+  scrapBase: 45, scrapGrowth: 1.15,
+  lossShare: 0.6, // of the scrap reward, for the part of the horde stopped on a lost night
   partsFrom: 4, partsBase: 4, partsPerNight: 1.5,
 };
-export const LOSS = { resourceShare: 0.25, tipAfter: 2 };
+export const LOSS = {
+  resourceShare: 0.25,
+  tipAfter: 2,
+  /** Each straight loss weakens the retried horde by this much, down to the floor. */
+  mercy: 0.1,
+  mercyFloor: 0.5,
+};
 
 export const PRESTIGE = {
-  unlockNight: 15, divisor: 5, power: 1.5, perLegacy: 0.03,
+  unlockNight: 15, divisor: 3.7, power: 1.5, perLegacy: 0.05,
 };
 
 export const PERKS: Record<PerkId, { name: string; costs: number[]; text: string }> = {
@@ -233,7 +245,7 @@ export const PERKS: Record<PerkId, { name: string; costs: number[]; text: string
 };
 export const PERK_FX = {
   headStart: 300, reinforced: 0.25, ballistics: 0.15, longHaulHours: 4,
-  skipNight: 5, skipScrap: 700, skipFood: 150, skipParts: 10, skipSurvivors: 3,
+  skipNight: 5, skipScrap: 900, skipFood: 150, skipParts: 15, skipSurvivors: 3,
 };
 
 export const OFFLINE = { rate: 0.5, hours: 8, capMult: 3, minSeconds: 10, cardSeconds: 60 };
