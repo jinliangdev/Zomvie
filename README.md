@@ -23,6 +23,8 @@ To play on your phone while developing, run `npm run dev -- --host` and open the
 
 `npm run build` leaves a complete static site in `dist/`. Upload that folder to any static host. All paths are relative, so it also works in a subfolder, such as a GitHub Pages project site. There is nothing to configure on the server.
 
+This repository deploys itself: every push to `main` runs the tests, builds and publishes to GitHub Pages (`.github/workflows/pages.yml`). It needs Settings, Pages, Source set to "GitHub Actions" once.
+
 Saves live in the browser's `localStorage`, so they belong to one address on one device. Menu, then "Copy save as text", moves a game elsewhere.
 
 ## Controls
