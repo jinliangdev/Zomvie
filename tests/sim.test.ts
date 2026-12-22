@@ -212,6 +212,21 @@ describe('nights', () => {
     s.losses = 2;
     expect(lossTip(s).length).toBeGreaterThan(20);
   });
+  it('a loss reopens every scrapyard and farm, even when one was still standing', () => {
+    const s = rich();
+    const yard = add(s, 'scrapyard', 9, 9, 6);
+    add(s, 'scrapyard', 14, 9);
+    const gun = add(s, 'gun', 9, 14);
+    startNight(s);
+    yard.rubble = gun.rubble = true;
+    s.buildings[0].hp = 0;
+    tick(s, TICK);
+    expect(s.report?.won).toBe(false);
+    expect(yard.rubble).toBe(false);
+    expect(yard.level).toBe(6);
+    expect(gun.rubble).toBe(true);
+  });
+
   it('an airstrike is used up and hurts what is under it', () => {
     const s = beginRun(9);
     startNight(s);

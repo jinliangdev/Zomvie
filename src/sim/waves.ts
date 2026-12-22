@@ -132,13 +132,16 @@ export function winNight(s: GameState) {
   emit(s, { t: 'nightEnd', won: true });
 }
 
-/** After a loss one of each vital workplace is put back up for free. */
-function reopen(s: GameState, kind: BuildingKind) {
-  const all = s.buildings.filter((b) => b.kind === kind);
-  if (!all.length || all.some((b) => !b.rubble)) return;
-  const b = all.sort((a, c) => c.level - a.level)[0];
-  b.rubble = false;
-  b.hp = maxHp(s, b);
+/**
+ * After a loss the places that earn a living are put back up for free. Without
+ * this a base that lost its best scrapyard could never afford to recover.
+ */
+function reopen(s: GameState) {
+  for (const b of s.buildings) {
+    if (!b.rubble || (b.kind !== 'scrapyard' && b.kind !== 'farm')) continue;
+    b.rubble = false;
+    b.hp = maxHp(s, b);
+  }
 }
 
 export function loseNight(s: GameState) {
@@ -156,8 +159,7 @@ export function loseNight(s: GameState) {
   if (s.losses >= LOSS.tipAfter) rep.tip = lossTip(s);
   heal(s);
   restoreHq(s);
-  reopen(s, 'scrapyard');
-  reopen(s, 'farm');
+  reopen(s);
   s.report = rep;
   startDay(s);
   emit(s, { t: 'nightEnd', won: false });

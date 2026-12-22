@@ -12,7 +12,7 @@ export function num(n: number): string {
   if (a >= 1e4) return `${(n / 1e3).toFixed(1)}k`;
   return Math.floor(n).toLocaleString('en');
 }
-export const rate = (n: number) => `${n < 0 ? '−' : '+'}${Math.abs(n) >= 100 ? num(Math.abs(n)) : Math.abs(n).toFixed(Math.abs(n) < 10 ? (Math.abs(n) < 1 ? 2 : 1) : 0)}/s`;
+export const rate = (n: number) => Math.abs(n) < 0.005 ? '0/s' : `${n < 0 ? '−' : '+'}${Math.abs(n) >= 100 ? num(Math.abs(n)) : Math.abs(n).toFixed(Math.abs(n) < 10 ? (Math.abs(n) < 1 ? 2 : 1) : 0)}/s`;
 export const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 export const plural = (n: number, one: string, many = `${one}s`) => `${num(n)} ${n === 1 ? one : many}`;
 export function span(seconds: number): string {

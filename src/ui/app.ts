@@ -283,6 +283,16 @@ export class App {
 
   /** Explains why something did not happen. */
   refuse(why: string) {
+    if (this.card) {
+      // The hint line sits behind the card, so say it on the card itself.
+      const m = $('modal');
+      m.querySelector('.card-note')?.remove();
+      const note = Object.assign(document.createElement('p'), { className: 'card-note', textContent: why });
+      note.setAttribute('role', 'alert');
+      m.append(note);
+      setTimeout(() => note.remove(), 2600);
+      return this.sound.refuse();
+    }
     this.hintText = why;
     this.hintT = 2.2;
     this.sound.refuse();

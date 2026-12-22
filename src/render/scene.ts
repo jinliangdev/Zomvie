@@ -32,6 +32,42 @@ const LIT: Partial<Record<BuildingKind, number>> = {
   gun: 4, flame: 4.6, sniper: 4, tesla: 5,
 };
 
+/**
+ * Lowers the map's resolution when the device cannot keep up, and undoes the
+ * step if it did not help (a phone in low power mode is capped at 30 fps
+ * whatever we draw). Text stays sharp: the interface is HTML.
+ */
+class Sharpness {
+  limit = 2;
+  private time = 0;
+  private frames = 0;
+  private before = 0; // ms per frame before the last step down
+  private back = 2;
+  private done = false;
+  private wait = 3; // seconds; loading is always uneven
+
+  /** Call once a frame. True when the canvas should be resized. */
+  watch(dt: number, dpr: number): boolean {
+    if (this.done || (this.wait -= dt) > 0) return false;
+    this.time += dt;
+    this.frames++;
+    if (this.time < 1.2) return false;
+    const ms = (this.time / this.frames) * 1000;
+    this.time = this.frames = 0;
+    if (this.before && ms > this.before * 0.92) {
+      this.limit = this.back;
+      this.done = true;
+      return true;
+    }
+    this.before = 0;
+    if (ms < 21 || dpr <= 0.75) return false;
+    this.before = ms;
+    this.back = dpr;
+    this.limit = Math.max(0.75, dpr * 0.75);
+    return true;
+  }
+}
+
 export class Scene {
   readonly cam = new Camera();
   readonly fx = new Effects();
@@ -42,6 +78,7 @@ export class Scene {
   private night = 0; // 0 by day, 1 at full darkness
   private t = 0;
   private dpr = 1;
+  private sharp = new Sharpness();
   private paths: { key: string; lines: { x: number; y: number }[][] } = { key: '', lines: [] };
   private c: CanvasRenderingContext2D;
 
@@ -49,7 +86,7 @@ export class Scene {
 
   resize() {
     const r = this.canvas.getBoundingClientRect();
-    this.dpr = Math.min(2, window.devicePixelRatio || 1);
+    this.dpr = Math.min(this.sharp.limit, window.devicePixelRatio || 1);
     this.canvas.width = Math.max(1, Math.round(r.width * this.dpr));
     this.canvas.height = Math.max(1, Math.round(r.height * this.dpr));
     this.dark.width = Math.max(1, Math.round(r.width / 3));
@@ -66,6 +103,7 @@ export class Scene {
   draw(s: GameState, view: View, dt: number, simDt: number) {
     const { c, cam, fx } = this;
     this.t += dt;
+    if (this.sharp.watch(dt, this.dpr)) this.resize();
     fx.update(simDt > 0 ? Math.max(dt, simDt) : dt);
     this.crowd.update(s, simDt);
     const dusk = s.phase === 'day' ? Math.max(0, 1 - s.clock / 12) * 0.55 : 1;
@@ -77,12 +115,15 @@ export class Scene {
     const ox = this.canvas.width / 2 - (cam.x + shx) * z;
     const oy = this.canvas.height / 2 - (cam.y + shy) * z;
     c.setTransform(1, 0, 0, 1, 0, 0);
-    c.fillStyle = C.void;
-    c.fillRect(0, 0, this.canvas.width, this.canvas.height);
+    const m = GROUND_MARGIN;
+    const far = (GRID.size + m) * z;
+    if (ox > m * z || oy > m * z || ox + far < this.canvas.width || oy + far < this.canvas.height) {
+      c.fillStyle = C.void;
+      c.fillRect(0, 0, this.canvas.width, this.canvas.height);
+    }
     c.setTransform(z, 0, 0, z, ox, oy);
     c.imageSmoothingEnabled = true;
 
-    const m = GROUND_MARGIN;
     c.drawImage(groundSprite(), -m, -m, GRID.size + m * 2, GRID.size + m * 2);
     this.drawLand(s, view);
     this.drawPaths(s, view);

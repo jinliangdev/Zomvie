@@ -128,6 +128,7 @@ b, .count { font-variant-numeric: tabular-nums; }
 .lead { display: flex; gap: 10px; align-items: center; }
 .lead .b-img { width: 52px; height: 62px; object-fit: contain; flex: none; }
 .facts { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; }
+.facts + .note, .facts + .toggle { margin-top: 12px; }
 .facts dt { color: var(--soft); }
 .facts dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
 .facts ins { text-decoration: none; color: var(--good); margin-left: 8px; }
@@ -187,6 +188,7 @@ b, .count { font-variant-numeric: tabular-nums; }
 #modal::backdrop { background: rgba(5, 16, 22, .66); }
 #modal h2 { font-size: 24px; margin-bottom: 8px; }
 #modal p { margin-bottom: 10px; }
+#modal .card-note { position: sticky; bottom: 0; margin: 12px 0 0; padding: 10px 14px; border-radius: 10px; background: var(--danger); color: #1c0b0a; font-weight: 700; }
 #modal h3 { margin-top: 12px; }
 .gains { display: flex; flex-wrap: wrap; gap: 16px; font-size: 21px; margin: 6px 0 10px; }
 .report li { padding: 3px 0; }
@@ -221,10 +223,13 @@ textarea { width: 100%; background: var(--ink); border: 1.5px solid var(--edge);
   .keys { display: block; }
 }
 /* Phones on their side */
-@media (max-height: 480px) and (max-width: 899px) {
-  #bar { min-height: 0; padding: 6px 10px; }
-  .card .b-img { height: 26px; }
+@media (max-height: 480px) and (max-width: 899px) and (min-width: 600px) {
+  /* Phone on its side: controls beside the map, not under it. */
+  #app { grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr) 330px; grid-template-areas: "hud hud" "stage dock" "stage nav"; }
   #hud { grid-template-columns: 1fr 1fr; align-items: center; }
+  #panel { grid-area: 2 / 2 / 3 / 3; align-self: stretch; max-height: none; border-radius: 0; }
+  #dock { display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: 0; }
+  #bar { min-height: 0; flex-wrap: wrap; overflow: hidden auto; align-content: start; }
   #nav button { min-height: 44px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

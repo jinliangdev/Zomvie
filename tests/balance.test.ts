@@ -1,4 +1,4 @@
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { PRESTIGE } from '../src/config';
 import { payout } from '../src/sim/prestige';
@@ -23,16 +23,23 @@ it('the bot meets the pacing targets over 10 seeds', async () => {
     n5: median(runs.map((r) => r.first.cleared[5] / 60)),
     loss: median(runs.map((r) => r.first.firstLoss ?? 99)),
     n15: median(runs.map((r) => (r.first.cleared[15] ?? Infinity) / 60)),
-    faster: median(runs.map((r) => 1 - (r.second?.cleared[15] ?? Infinity) / r.first.cleared[15])),
+    // A first run that never got there counts as no gain, not as a missing number.
+    faster: median(runs.map((r) => (r.first.cleared[15] && r.second?.cleared[15] ? 1 - r.second.cleared[15] / r.first.cleared[15] : 0))),
     wait: Math.max(...runs.map((r) => r.first.longestWait)),
   };
   const table = [
     '| Seed | Night 1 (min) | Night 5 | Night 10 | First loss (night) | Losses | Night 15 | Run 2, night 15 | Faster | Longest wait (s) |',
     '|---|---|---|---|---|---|---|---|---|---|', ...rows,
     `| **Median** | ${m.n1.toFixed(1)} | ${m.n5.toFixed(1)} | ${median(runs.map((r) => r.first.cleared[10] / 60)).toFixed(1)} | ${m.loss} | ${median(runs.map((r) => r.first.losses))} | ${m.n15.toFixed(1)} | ${median(runs.map((r) => (r.second?.cleared[15] ?? Infinity) / 60)).toFixed(1)} | ${Math.round(m.faster * 100)}% | ${Math.round(m.wait)} max |`,
+    '',
     `Payout for night ${PRESTIGE.unlockNight}: ${payout(PRESTIGE.unlockNight)} Legacy`,
   ].join('\n');
   writeFileSync(new URL('./balance-results.md', import.meta.url), table + '\n');
+  if (import.meta.env.MODE === 'balance') {
+    // `npm run balance` also refreshes the table in the README.
+    const readme = new URL('../README.md', import.meta.url);
+    writeFileSync(readme, readFileSync(readme, 'utf8').replace(/(<!-- balance -->\n)[\s\S]*?(<!-- \/balance -->)/, (_, a, b) => `${a}${table}\n${b}`));
+  }
   if (process.env.EXPLORE) return;
   expect(m.n1).toBeLessThan(3);
   expect(m.n5).toBeGreaterThan(9);
@@ -43,4 +50,6 @@ it('the bot meets the pacing targets over 10 seeds', async () => {
   expect(m.n15).toBeLessThanOrEqual(70);
   expect(m.faster).toBeGreaterThanOrEqual(0.35);
   expect(m.wait).toBeLessThanOrEqual(75);
+  // Losing is a setback, never a dead end: every base gets there in the end.
+  for (const r of runs) expect(r.first.cleared[15], `seed ${r.seed}`).toBeDefined();
 });
