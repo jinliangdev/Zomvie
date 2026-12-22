@@ -331,6 +331,7 @@ describe('saves', () => {
     f.version = 1;
     delete f.state.ghosts;
     delete f.state.autopilotT;
+    delete f.state.carried;
     delete f.state.settings.autopilot;
     delete f.state.meta.blueprint;
     const up = decode(JSON.stringify(f))!;

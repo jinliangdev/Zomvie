@@ -111,6 +111,7 @@ export interface GameState {
   strikes: number;
   pendingStrikes: { x: number; y: number; t: number }[];
   nextId: number;
+  carried: number; // how many of the first survivors came from the last base
   owed: number; // guaranteed newcomers who found no bed yet
   losses: number; // in a row
   tally: Tally;
@@ -194,7 +195,7 @@ export function newGame(seed: number, meta = newMeta(), settings = newSettings()
     res: { scrap: START.scrap, food: START.food, parts: START.parts },
     ring: 0, buildings: [], survivors: [], zombies: [], spawns: [],
     horde: { night: 0, sides: [], counts: {}, boss: -1, hpMult: 1, dmgMult: 1 },
-    strikes: 1, pendingStrikes: [], nextId: 1, owed: 0, losses: 0, tally: newTally(), report: null,
+    strikes: 1, pendingStrikes: [], nextId: 1, carried: carried.length, owed: 0, losses: 0, tally: newTally(), report: null,
     ghosts: [], tutorial: meta.runs > 0 ? -1 : 0, autopilotT: 0, meta, settings,
   };
   s.buildings.push(makeBuilding(s, 'hq', GRID.hqX, GRID.hqY));

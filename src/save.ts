@@ -20,6 +20,7 @@ const MIGRATIONS: Record<number, (f: any) => void> = {
     f.state.settings = { ...newSettings(), ...f.state.settings };
     f.state.ghosts ??= [];
     f.state.autopilotT ??= 0;
+    f.state.carried ??= 0;
   },
 };
 

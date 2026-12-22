@@ -201,7 +201,7 @@ export function playTwoRuns(seed: number, minutes = 120) {
     s = evacuate(s, [best.id]);
     // Perks are chosen before the new run starts, as on the evacuation screen.
     for (const id of PERK_PLAN) buyPerk(s, id);
-    s = beginRun(s.seed, s.meta, s.settings, s.survivors.slice(0, 1));
+    s = beginRun(s.seed, s.meta, s.settings, s.survivors.slice(0, s.carried));
     second = playRun(s, 15, minutes * 60);
   }
   return { seed, first, second, staffedRadio: isStaffed(s, 'radio') };

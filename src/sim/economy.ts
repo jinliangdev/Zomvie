@@ -66,6 +66,14 @@ export function rates(s: GameState, night = s.phase === 'night', starved = s.res
   return { scrap, food: food - eaten, parts, eaten, starving };
 }
 
+/** What one workplace makes per second right now, for its panel and the floating numbers. */
+export function buildingRate(s: GameState, b: Building): number {
+  const with_ = rates(s);
+  const without = rates({ ...s, survivors: s.survivors.map((p) => (p.job === b.id ? { ...p, job: null, injured: 1 } : p)) });
+  const key = b.kind === 'farm' ? 'food' : b.kind === 'workshop' ? 'parts' : 'scrap';
+  return with_[key] - without[key];
+}
+
 export function tickEconomy(s: GameState, dt: number) {
   const r = rates(s);
   const cap = caps(s);
